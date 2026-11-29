@@ -45,6 +45,16 @@
         印刷の契約書（js/buildings.js の generateKeiyakuPrint）と、
         一字一句そろえてあります。直すときは、両方いっしょに。
      ------------------------------------------------------------------ */
+  /* ★ 「氏名 ……… 印」のように、右はしへ押しやります。
+       段の幅が変わっても、印の位置がずれないようにするためです。 */
+  function padTo(left, right){
+    var w = 0, i;
+    for(i = 0; i < left.length; i++) w += chWidth(left.charAt(i));
+    for(i = 0; i < right.length; i++) w += chWidth(right.charAt(i));
+    var pad = Math.max(1, Math.floor(CPL - 1 - w));
+    return left + new Array(pad + 1).join('　') + right;
+  }
+
   /* b:見出し  r:右寄せ  ind:字下げ(0〜2)  ul:下線  tb:上に区切り線 */
   function para(text, opt){
     var o = opt || {};
@@ -109,13 +119,13 @@
     /* ★ 印刷では、署名欄の上に区切り線が1本あり、住所・氏名には下線が引いてあります */
     R.push(para('賃貸代理人(甲)', { b:true, tb:true }));
     R.push(para('住所　' + cmpAddr, { ul:true }));
-    R.push(para('氏名　' + cmpName + '　　　　　　　　　　　印', { ul:true }));
+    R.push(para(padTo('氏名　' + cmpName, '印'), { ul:true }));
     R.push(para('　　　' + ((cmp.rep_title || '') + '　' + (cmp.rep_name || '')).trim()));
     R.push(para('登録番号　' + (cmp.invoice_no || ''), { ul:true }));
     R.push(para(''));
     R.push(para('賃借人(乙)', { b:true }));
     R.push(para('住所　' + (d.userAddr || ''), { ul:true }));
-    R.push(para('氏名　　　　　　　　　　　　　　　　　　印', { ul:true }));
+    R.push(para(padTo('氏名', '印'), { ul:true }));
 
     return { title:'駐車場賃貸借契約書', left:L, right:R };
   };
@@ -145,11 +155,11 @@
             文字を大きめにしてあるのは、はみ出したぶんは Excel が
             自動で縮めてくれるからです（足りないぶんは、足してくれません）。
      ------------------------------------------------------------------ */
-  var ROW_H = 28;            /* 1行ぶんの高さ        */
-  var ROW_H_HEAD = 34;       /* 見出しの行（上にすき間を作る） */
-  var TITLE_H = 72;          /* 題名の行（下にすき間を作る）   */
-  var COL_TEXT = 66;         /* 本文の段。左右2つ    */
-  var COL_GAP  = 3.6;        /* まん中の、とじしろ   */
+  var ROW_H = 21;            /* 1行ぶんの高さ        */
+  var ROW_H_HEAD = 24;       /* 見出しの行（上にすき間を作る） */
+  var TITLE_H = 46;          /* 題名の行（下にすき間を作る）   */
+  var COL_TEXT = 103.86;         /* 本文の段。左右2つ    */
+  var COL_GAP  = 6;        /* まん中の、とじしろ   */
 
   /* ★ 会社印。印刷（js/buildings.js の INKAN_BASE64）と同じものを使います。
        buildings.js を読んでいない画面（検査など）では、黙って省きます。   */
@@ -202,12 +212,12 @@
      その行だけ2行ぶんの高さになって、また段差ができるからです。
      行のあたまに置けない字（。、」など）は、前の行にぶら下げます。
      ------------------------------------------------------------------ */
-  var CPL = 42;        /* 本文1行に入る字数（全角を1と数えます） */
-  var CPL_HEAD = 38;   /* 見出しは字が大きいので、少なめ           */
+  var CPL = 49;        /* 本文1行に入る字数（全角を1と数えます） */
+  var CPL_HEAD = 45;   /* 見出しは字が大きいので、少なめ           */
   /* ★ 字下げした行は、そのぶん入る字数が減ります。
        ここを減らし忘れると、1行に入りきらず Excel 側でもう一度
        折り返され、行の高さが足りずに下が切れます（2026/11/28）。 */
-  var CPL_IND = [42, 40, 37];
+  var CPL_IND = [49, 47, 44];
   var NO_HEAD = '、。，．・：；？！）」』】〕｝〉》”’ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮーヽヾ々';
 
   function chWidth(ch){
@@ -311,10 +321,19 @@
     var styles =
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-      '<fonts count="3">' +
-        '<font><sz val="18"/><name val="Yu Mincho"/></font>' +
-        '<font><b/><sz val="19"/><name val="Yu Gothic"/></font>' +
-        '<font><b/><sz val="34"/><name val="Yu Gothic"/></font>' +
+      /* ★★ 1つめ（fontId 0）は、画面には出ません。
+           段の幅をはかる「ものさし」です。Excel は段の幅を
+           「ふつうの字いくつ分か」で数え、その「ふつうの字」が
+           これだからです。ここを本文の字（大きい）にしていたため、
+           Excel では段が実寸で広くなりすぎ、1ページに収めるために
+           全体が半分近くまで縮められて、まわりが余白だらけに
+           なっていました（2026/11/29）。
+           どこでも同じ Calibri 11 にして、寸法を動かなくします。   */
+      '<fonts count="4">' +
+        '<font><sz val="11"/><name val="Calibri"/></font>' +
+        '<font><sz val="11"/><name val="Yu Mincho"/></font>' +
+        '<font><b/><sz val="12"/><name val="Yu Gothic"/></font>' +
+        '<font><b/><sz val="22"/><name val="Yu Gothic"/></font>' +
       '</fonts>' +
       '<fills count="2">' +
         '<fill><patternFill patternType="none"/></fill>' +
@@ -331,28 +350,28 @@
       /* ★ 並び順を変えないでください。styleOf() の番号と、ひも付いています */
       '<cellXfs count="8">' +
         /* 0 本文 */
-        '<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyAlignment="1">' +
+        '<xf numFmtId="49" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyAlignment="1">' +
           '<alignment vertical="top" wrapText="1"/></xf>' +
         /* 1 見出し */
-        '<xf numFmtId="49" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyAlignment="1">' +
+        '<xf numFmtId="49" fontId="2" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyAlignment="1">' +
           '<alignment vertical="bottom" wrapText="1"/></xf>' +
         /* 2 題名 */
-        '<xf numFmtId="49" fontId="2" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyAlignment="1">' +
+        '<xf numFmtId="49" fontId="3" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyAlignment="1">' +
           '<alignment horizontal="center" vertical="center"/></xf>' +
         /* 3 右寄せ（契約日） */
-        '<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyAlignment="1">' +
+        '<xf numFmtId="49" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyAlignment="1">' +
           '<alignment horizontal="right" vertical="top" wrapText="1"/></xf>' +
         /* 4 本文（字下げ1：駐車場の表示など） */
-        '<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyAlignment="1">' +
+        '<xf numFmtId="49" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyAlignment="1">' +
           '<alignment horizontal="left" vertical="top" wrapText="1" indent="1"/></xf>' +
         /* 5 本文（字下げ2：番号つきの箇条書き） */
-        '<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyAlignment="1">' +
+        '<xf numFmtId="49" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyAlignment="1">' +
           '<alignment horizontal="left" vertical="top" wrapText="1" indent="2"/></xf>' +
         /* 6 本文＋下線（署名欄の住所・氏名） */
-        '<xf numFmtId="49" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1">' +
+        '<xf numFmtId="49" fontId="1" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1">' +
           '<alignment vertical="bottom" wrapText="1"/></xf>' +
         /* 7 見出し＋上の区切り線（署名欄のはじまり） */
-        '<xf numFmtId="49" fontId="1" fillId="0" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1">' +
+        '<xf numFmtId="49" fontId="2" fillId="0" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1">' +
           '<alignment vertical="bottom" wrapText="1"/></xf>' +
       '</cellXfs>' +
       '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
@@ -400,7 +419,7 @@
     /* ★ 会社印（画像）。.xlsx では、絵は別の部品として入れます。
          EMU という単位で置き場所と大きさを書きます（1インチ＝914400）。 */
     if(ink){
-      var EMU_RIGHT = 4400000;   /* 段の右のほう  */
+      var EMU_RIGHT = 5900000;   /* 段の右のほう  */
       var EMU_SIZE  = 620000;    /* だいたい17mm角 */
       out['xl/media/image1.png'] = ink;
       out['xl/drawings/drawing1.xml'] =

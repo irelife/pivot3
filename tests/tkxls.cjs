@@ -154,6 +154,18 @@ function unzip(bytes){
  ok('★ 余白が入っている', /<pageMargins /.test(sheet));
  ok('★ マス目の線は出さない', /showGridLines="0"/.test(sheet));
  ok('★★ シート名が契約書になっている', /name="駐車場賃貸借契約書"/.test(wb));
+ /* ★★2026/11/29 ここが今回の落とし穴です。
+      Excel は段の幅を「ふつうの字いくつ分か」で数えます。その
+      「ふつうの字」が fonts の1つめ（fontId 0）です。ここを本文の
+      大きい字にしていたため、Excel では段が実寸で広がりすぎ、
+      1ページに収めるために全体が半分近くまで縮められて、
+      まわりが余白だらけになっていました。
+      1つめは、どこでも同じ Calibri 11 に固定します。            */
+ ok('★★ 段の幅のものさしが Calibri 11 に固定してある（余白だらけ対策）',
+    /<fonts count="4"><font><sz val="11"\/><name val="Calibri"\/><\/font>/.test(styles));
+ ok('★★ 表に出る字は、ものさしとは別に指定してある',
+    /<xf [^>]*fontId="1"[^>]*>/.test(styles) && !/<xf [^>]*fontId="0"[^>]*applyFont="1"/.test(styles));
+
  ok('★★ 文字あつかいの指定（「P5」を数字にしない）',
     (styles.match(/numFmtId="49"/g)||[]).length >= 4);
 
@@ -199,7 +211,7 @@ function unzip(bytes){
         for(const ch of m[1]){ const c = ch.codePointAt(0); w += (c < 0x100 || (c >= 0xFF61 && c <= 0xFF9F)) ? 0.5 : 1; }
         if(w > longest) longest = w;
       }
-      return longest <= 44;   /* 1行に入る字数（42）＋ ぶら下げ */
+      return longest <= 51;   /* 1行に入る字数（49）＋ ぶら下げ */
     })());
 
  console.log('\n❺-3 ★★ 印刷と同じ見た目になっている');
