@@ -17,7 +17,8 @@ function saveAll(d){
   try{ if(typeof window.pushFeatureToCloud==='function'){ window.pushFeatureToCloud('contracts'); } }catch(e){}
 }
 function genId(){ return 'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
-function today(){ return new Date().toISOString().slice(0,10); }
+/* ★2026/11/30 日本時間の今日（9時前に押すと前の日になっていたのを直す） */
+function today(){ return new Date(Date.now() + 9*3600*1000).toISOString().slice(0,10); }
  
 // ステージ定義(順序が「標準的な流れ」。ただしドラッグは自由)
 // ===== カード用アイコン(インラインSVG・モノトーン) =====
