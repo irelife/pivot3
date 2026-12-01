@@ -75,6 +75,10 @@ const ITEM_ICON = {
   electric: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3a3a3c" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 16.5a6 6 0 1 1 6 0c-.5.4-.8 1-.8 1.7v.3H9.8v-.3c0-.7-.3-1.3-.8-1.7z"/><path d="M9.5 20.5h5M10 22.2h4"/></svg>'),
   invoice: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3a3a3c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.5h9l3 3V21l-2-1-2 1-2-1-2 1-2-1-2 1V2.5z"/><path d="M8.5 7.5h7M8.5 11h7M8.5 14.5h4"/></svg>'),
   keymail: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3a3a3c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5l8.5 6 8.5-6"/></svg>'),
+  // 鍵準備(未): 鍵＋空の荷札
+  keyprep: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3a3a3c" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.5" cy="15.5" r="3.5"/><path d="M11 13L18.5 5.5"/><path d="M15.4 8.6l1.8 1.8M17.2 6.8l1.8 1.8"/><rect x="2.5" y="2.5" width="7.5" height="5" rx="1.2"/><path d="M6.2 7.5v3.2"/></svg>'),
+  // 鍵準備(済): 荷札にチェック
+  keyprep_done: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3a3a3c" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.5" cy="15.5" r="3.5"/><path d="M11 13L18.5 5.5"/><path d="M15.4 8.6l1.8 1.8M17.2 6.8l1.8 1.8"/><rect x="2.5" y="2.5" width="7.5" height="5" rx="1.2" fill="#3a3a3c" stroke="none"/><path d="M4.3 5.1l1.5 1.5 2.6-2.8" stroke="#fff" stroke-width="1.7"/><path d="M6.2 7.5v3.2"/></svg>'),
   keyexchange: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3a3a3c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="4"/><path d="M11 11l8 8M16 16l2-2M18 18l2-2"/></svg>'),
   car: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3a3a3c" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l1.6-4.2C5.9 8 6.6 7.5 7.4 7.5h9.2c.8 0 1.5.5 1.8 1.3L20 13"/><path d="M3.5 13h17v4.2c0 .5-.4.8-.8.8h-1.6c-.5 0-.8-.4-.8-.8V17H6.5v.2c0 .5-.4.8-.8.8H4.1c-.5 0-.8-.4-.8-.8V13z"/><circle cx="7" cy="14.6" r="0.7" fill="#3a3a3c" stroke="none"/><circle cx="17" cy="14.6" r="0.7" fill="#3a3a3c" stroke="none"/></svg>'),
   pet: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3a3a3c" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="6" cy="10" rx="1.6" ry="2.3"/><ellipse cx="18" cy="10" rx="1.6" ry="2.3"/><ellipse cx="9.5" cy="6.5" rx="1.7" ry="2.4"/><ellipse cx="14.5" cy="6.5" rx="1.7" ry="2.4"/><path d="M12 12.5c-2.4 0-4.3 1.8-4.7 3.6-.3 1.4.8 2.6 2.2 2.4 1-.1 1.7-.5 2.5-.5s1.5.4 2.5.5c1.4.2 2.5-1 2.2-2.4C16.3 14.3 14.4 12.5 12 12.5z"/></svg>'),
@@ -124,6 +128,11 @@ const ITEMS = [
     note:v => v || '' },
   { key:'keyMail',     label:'鍵渡しメール', icon:'keymail', iconGot:'keymail_sent',
     got:v => v==='完了', on:'完了', off:'', note:v => v || '' },
+  /* ★2026/12/01 岡山からの依頼。鍵交換の「前」に置きます。
+       p4Only: PIVOT4 だけに出します（PIVOT3 のカードは変えません）。 */
+  { key:'keyPrep',     label:'鍵準備',       icon:'keyprep', iconGot:'keyprep_done',
+    p4Only:true,
+    got:v => !!v && String(v).trim()!=='', on:'済', off:'', note:v => v || '' },
   { key:'keyExchange', label:'鍵交換',       icon:'keyexchange', iconGot:'keyexchange_open',
     got:v => !!v && String(v).trim()!=='', on:'済', off:'', note:v => v || '' },
   { key:'pet',         label:'ペット',       icon:'pet',
@@ -156,8 +165,17 @@ function adValue(v){
   return isNaN(n) ? 100 : n;
 }
 function itemGot(c, item){ return item.got(c[item.key]); }
-// 法人専用アイテムか(corpOnly)を、契約種別に応じて表示対象とするか判定
-function itemApplies(c, item){ return item.corpOnly ? ((c && c.type) === '法人') : true; }
+// ★ いま開いているのが PIVOT4 か（js/core.js の insPrefix で見ます）
+function isPivot4(){
+  try{ return (typeof insPrefix === 'function') && insPrefix() === 'pivot4_'; }
+  catch(e){ return false; }
+}
+try{ window.isPivot4 = isPivot4; }catch(e){}
+// 法人専用アイテムか(corpOnly)・PIVOT4専用アイテムか(p4Only)を、表示対象とするか判定
+function itemApplies(c, item){
+  if(item.p4Only && !isPivot4()) return false;
+  return item.corpOnly ? ((c && c.type) === '法人') : true;
+}
 // 達成数・完了判定に使うアイテム(displayOnly=表示専用アイテムは除外)
 function applicableItems(c){ return ITEMS.filter(it => itemApplies(c, it) && !it.displayOnly); }
 // 詳細画面のアイテム描画に使う一覧(displayOnlyも含む)
@@ -3545,6 +3563,7 @@ function buildContractObject(){
     brokerAddr: document.getElementById('f-brokerAddr') ? get('f-brokerAddr') : ((existing && existing.brokerAddr) || ''),
     insurance: _editingItemValues.insurance || '',
     invoice: _editingItemValues.invoice || '',
+    keyPrep: _editingItemValues.keyPrep || '',
     keyExchange: _editingItemValues.keyExchange || '',
     rescue: _editingItemValues.rescue || '',
     electric: _editingItemValues.electric || '',

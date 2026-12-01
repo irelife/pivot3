@@ -7,6 +7,8 @@
  *   ③ PIVOT3 は、これまでどおり（スマホでは ×を隠す）
  *   ④ PIVOT4 のアイコンが、PIVOT3 と別の絵になっている
  *   ⑤ pivot4.css は PIVOT3 の index.html からは読まれていない
+ *   ⑥ ★2026/12/01「鍵準備」のカードが、鍵交換の前にある（PIVOT4 だけ）
+ *      押すと今日の日付がつき、もう一度押すと消える
  */
 const fs   = require('fs');
 const os   = require('os');
@@ -151,6 +153,67 @@ function testPage(list){
  ok('★★ PIVOT3 のスマホでは、×は隠れたまま', !!m3 && m3.display === 'none', m3);
  ok('★★ PIVOT3 の「個人／AD」の位置は、変わっていない',
     !!m3 && parseFloat(m3.padL || '0') < 40, m3);
+
+ /* ---- ★2026/12/01「鍵準備」のカード ---- */
+ console.log('\n❻ ★★ 鍵準備のカード（PIVOT4 だけ）');
+ async function cards(url){
+   const pg = await b.newPage({viewport:{width:430,height:950}});
+   pg.on('dialog', d=>d.dismiss());
+   await pg.goto(url);
+   await pg.waitForTimeout(2200);
+   const r = await pg.evaluate(()=>{
+     const ov = document.getElementById('pivot-login'); if(ov) ov.remove();
+     window.autoSave = function(){};          /* 保存はここでは見ません */
+     const kb = document.getElementById('kb-view'); if(kb) kb.style.display = 'block';
+     let err = null;
+     try{ openSheet(); }catch(e){ err = String(e); }
+     const keys = () => [...document.querySelectorAll('#sheet-item-summary .dd-item')]
+                          .map(x => x.getAttribute('data-key'));
+     const out = { err:err, prefix:(typeof insPrefix==='function'?insPrefix():''), keys:keys() };
+     /* ★ 画面に出ているものだけで見ます（中の変数はのぞきません） */
+     const card = () => [...document.querySelectorAll('#sheet-item-summary .dd-item')]
+                          .find(x => x.getAttribute('data-key') === 'keyPrep') || null;
+     if(out.keys.indexOf('keyPrep') >= 0){
+       try{ setItemGot('keyPrep', true); }catch(e){ out.err = String(e); }
+       let el = card();
+       out.text    = el ? el.textContent.replace(/\s+/g,' ').trim() : '';
+       out.onDate  = el ? (el.querySelector('.dd-date-edit') || {}).value : null;
+       out.onGot   = !!(el && el.className.indexOf('in-zone') >= 0);
+       try{ setItemGot('keyPrep', false); }catch(e){ out.err = String(e); }
+       el = card();
+       out.offText = el ? el.textContent.replace(/\s+/g,' ').trim() : '';
+       out.offDate = el ? (el.querySelector('.dd-date-edit') || {}).value : null;
+       out.offGot  = !!(el && el.className.indexOf('in-zone') >= 0);
+     }
+     return out;
+   });
+   await pg.close();
+   return r;
+ }
+ const c4 = await cards('file://' + DIR + '/pivot4/index.html');
+ const c3 = await cards('file://' + DIR + '/index.html');
+ const t = new Date();
+ const todayStr = t.getFullYear() + '-' + String(t.getMonth()+1).padStart(2,'0') + '-' + String(t.getDate()).padStart(2,'0');
+ const md = todayStr.slice(5).replace('-','/');
+
+ ok('★ 編集シートが開く（PIVOT4）', !c4.err, c4.err);
+ ok('★★ PIVOT4 に「鍵準備」のカードがある', c4.keys.indexOf('keyPrep') >= 0, c4.keys);
+ ok('★★ 鍵準備は、鍵交換の「前」にある',
+    c4.keys.indexOf('keyPrep') >= 0 &&
+    c4.keys.indexOf('keyPrep') < c4.keys.indexOf('keyExchange'),
+    { keyPrep:c4.keys.indexOf('keyPrep'), keyExchange:c4.keys.indexOf('keyExchange') });
+ ok('★★ 鍵渡しメールの次にある（鍵のことが並ぶ）',
+    c4.keys.indexOf('keyPrep') === c4.keys.indexOf('keyMail') + 1, c4.keys);
+ ok('★★ 押すと取得ずみになる', c4.onGot === true, c4.onGot);
+ ok('★★ 押すと、今日の日付が自動でつく', c4.onDate === todayStr, { got:c4.onDate, today:todayStr });
+ ok('★★ カードに日付と OK が出る',
+    !!c4.text && c4.text.indexOf(md) >= 0 && c4.text.indexOf('OK') >= 0, c4.text);
+ ok('★★ もう一度押すと、取得が解ける', c4.offGot === false, c4.offGot);
+ ok('★★ もう一度押すと、日付も消える',
+    !c4.offDate && (c4.offText || '').indexOf(md) < 0, { d:c4.offDate, t:c4.offText });
+ ok('★★ 鍵交換のカードは、これまでどおり残っている', c4.keys.indexOf('keyExchange') >= 0, c4.keys);
+ ok('★★ PIVOT3 には出さない（これまでどおり）', c3.keys.indexOf('keyPrep') < 0, c3.keys);
+ ok('★ PIVOT3 の鍵交換は、そのまま', c3.keys.indexOf('keyExchange') >= 0, c3.keys);
 
  await b.close();
  try{ fs.unlinkSync(tmp4); fs.unlinkSync(tmp3); }catch(e){}
