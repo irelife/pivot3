@@ -1231,6 +1231,35 @@ document.addEventListener('DOMContentLoaded',function(){f();setTimeout(f,500);se
   setTimeout(function(){ try{ history.replaceState(null, '', location.pathname + location.hash); }catch(e){} }, 60000);
 })();
 </script>
+<!-- BE の「駐車場の解約」カードから開いたとき（2026/12/6 サイ）
+     …/pivot4/?view=park&prop=物件名
+     ログインが済み、物件が読めたら、その物件の画面（配置図・区画・だれが借りているか）を開く。
+     名前が1件に決まらないときは、物件一覧の検索に物件名を入れて止まる。 -->
+<script>
+(function(){
+  var q; try{ q = new URLSearchParams(location.search); }catch(e){ return; }
+  if(q.get('view') !== 'park' || !q.get('prop')) return;
+  var prop = q.get('prop');
+  var norm = function(s){ return String(s||'').normalize('NFKC').replace(/[\s　]/g,'').toLowerCase(); };
+  var want = norm(prop), done = false, tries = 0;
+  function go(){
+    if(done) return;
+    tries++;
+    if(typeof loadAll !== 'function' || typeof openModal !== 'function') return;
+    var all = loadAll() || {}, ids = Object.keys(all);
+    if(!ids.length){ if(tries > 600){ done = true; } return; }   // ログインと読み込みを最大5分待つ
+    done = true;
+    try{ if(typeof switchApp === 'function') switchApp('pivot'); }catch(e){}
+    var hit = ids.filter(function(id){ return norm(all[id].name) === want; });
+    if(hit.length !== 1) hit = ids.filter(function(id){ var n = norm(all[id].name); return n && (n.indexOf(want) >= 0 || want.indexOf(n) >= 0); });
+    if(hit.length === 1){ setTimeout(function(){ openModal(hit[0]); }, 300); return; }
+    var box = document.getElementById('search');
+    if(box){ box.value = prop; try{ renderList(); }catch(e){} }
+  }
+  var t = setInterval(function(){ go(); if(done) clearInterval(t); }, 500);
+  setTimeout(function(){ try{ history.replaceState(null, '', location.pathname + location.hash); }catch(e){} }, 300000);
+})();
+</script>
 <!-- いえらぶの申込画面の「🅿 PIVOT4で区画を押さえる」（拡張機能）から開いたとき（2026/11/16）
      …/pivot4/?view=contract&ie=いえらぶ申込ID&prop=物件&room=号室&park=P16&pprice=3850&cdate=2026-11-30
      その申込のカードを探して開き、P区画・駐車場代・契約日を入れる。
