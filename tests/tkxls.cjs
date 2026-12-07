@@ -1,7 +1,7 @@
 /* ★★ 「駐車場契約書を Excel で出す」の検査
  *
  *   単発の変わった契約は、手で直したほうが早いことがあります。
- *   そのための出力です（PIVOT4 だけ）。
+ *   そのための出力です（PIVOT4 と PIVOT3・2026/12/7 から PIVOT3 も）。
  *
  *   ★2026/11/27 作りかたを変えました。
  *     それまでは「HTML の表を .xls という名前で落とす」やりかたでした。
@@ -89,11 +89,12 @@ function unzip(bytes){
  const p4 = fs.readFileSync(path.join(DIR,'pivot4','index.html'),'utf8');
 
  console.log('\n❶ 入れ先');
- ok('★★ PIVOT4 にだけ「Excelで出す」がある',
-    /exportKeiyakuXls\(\)/.test(p4) && !/exportKeiyakuXls\(\)/.test(p3),
+ // ★2026/12/7 サイ「4のそのまま3に実装すればいい」→ PIVOT3 にも入れる（前は PIVOT4 だけ）
+ ok('★★ PIVOT4 と PIVOT3 の両方に「Excelで出す」がある',
+    /exportKeiyakuXls\(\)/.test(p4) && /exportKeiyakuXls\(\)/.test(p3),
     { P4:/exportKeiyakuXls\(\)/.test(p4), P3:/exportKeiyakuXls\(\)/.test(p3) });
- ok('★★ keiyakuxls.js を読むのは PIVOT4 だけ',
-    /keiyakuxls\.js/.test(p4) && !/keiyakuxls\.js/.test(p3));
+ ok('★★ keiyakuxls.js を PIVOT4 と PIVOT3 の両方が読む',
+    /keiyakuxls\.js/.test(p4) && /keiyakuxls\.js/.test(p3));
  ok('★ 印刷のボタンは、そのまま残っている', /printKeiyaku\(\)/.test(p4) && /printKeiyaku\(\)/.test(p3));
 
  const b=await chromium.launch({executablePath: process.env.CHROMIUM_PATH || undefined});
