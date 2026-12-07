@@ -796,6 +796,9 @@
     </div>
     <div class="modal-footer">
       <button class="btn btn-outline btn-sm" onclick="closeKeiyakuModal()">キャンセル</button>
+      <!-- ★2026/12/7 PIVOT4 と同じにする（サイ）：Excel で開いて直せる形でも出せるように -->
+      <button class="btn btn-outline btn-sm" onclick="exportKeiyakuXls()"
+              style="color:#1f6feb;border-color:#1f6feb">Excelで出す</button>
       <button class="btn btn-sm" onclick="printKeiyaku()">印刷</button>
     </div>
   </div>
@@ -1161,6 +1164,7 @@
 <script src="js/areaclean.js?v=2"></script>
 <script src="js/cityout.js?v=1"></script>
 <script src="js/imgswipe.js?v=1"></script>
+<script src="js/keiyakuxls.js?v=10"></script>
 <script src="js/hosho.js?v=3"></script>
 </body>
 </html>
