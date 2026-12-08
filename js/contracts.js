@@ -126,7 +126,9 @@ const ITEMS = [
     cycle:['', '回収', '要', '不要'],
     color:v => v==='回収' ? '#f5c000' : (v==='不要' ? '#e60012' : (v==='要' ? '#2e9e4f' : '#f5c000')),
     note:v => v || '' },
-  { key:'keyMail',     label:'鍵渡しメール', icon:'keymail', iconGot:'keymail_sent',
+  /* ★2026/12/09 サイ決定：PIVOT4 から「鍵渡しメール」「電子署名」を外す（p3Only＝PIVOT3 だけに出す）。
+       データは消さない。完了判定・足りない項目にも出ない（applicableItems が itemApplies を通るため）。 */
+  { key:'keyMail',     label:'鍵渡しメール', icon:'keymail', iconGot:'keymail_sent', p3Only:true,
     got:v => v==='完了', on:'完了', off:'', note:v => v || '' },
   /* ★2026/12/01 岡山からの依頼。鍵交換の「前」に置きます。
        p4Only: PIVOT4 だけに出します（PIVOT3 のカードは変えません）。 */
@@ -140,7 +142,7 @@ const ITEMS = [
     color:v => '#f5c000', note:v => 'あり' },
   { key:'sendDate',    label:'契約書送付',   icon:'send',
     got:v => v==='完了', on:'完了', off:'', note:v => v || '' },
-  { key:'esignDate',   label:'電子署名',     icon:'esign',
+  { key:'esignDate',   label:'電子署名',     icon:'esign', p3Only:true,
     got:v => v==='完了', on:'完了', off:'', note:v => v || '' },
   { key:'returnDate',  label:'契約書返送',   icon:'sret',
     got:v => v==='完了', on:'完了', off:'', note:v => v || '' },
@@ -174,6 +176,7 @@ try{ window.isPivot4 = isPivot4; }catch(e){}
 // 法人専用アイテムか(corpOnly)・PIVOT4専用アイテムか(p4Only)を、表示対象とするか判定
 function itemApplies(c, item){
   if(item.p4Only && !isPivot4()) return false;
+  if(item.p3Only && isPivot4()) return false;
   return item.corpOnly ? ((c && c.type) === '法人') : true;
 }
 // 達成数・完了判定に使うアイテム(displayOnly=表示専用アイテムは除外)
@@ -182,7 +185,7 @@ function applicableItems(c){ return ITEMS.filter(it => itemApplies(c, it) && !it
 function displayItems(c){ return ITEMS.filter(it => itemApplies(c, it)); }
 // 日付記録項目(同じ仕様: クリックで色と日付)
 const DATE_ITEMS = [
-  { key:'esignDate',     label:'電子署名',   icon:'esign' },
+  { key:'esignDate',     label:'電子署名',   icon:'esign', p3Only:true },
   { key:'guaranteeDate', label:'保証電子印', icon:'guarantee' },
 ];
 // アイテムの取得時の色(color関数があればそれ、なければ既定の黄)
@@ -2680,7 +2683,7 @@ function renderSheetDateSummary(){
   if(!elc) return;
   const colYellow = '#f2d24b';
   elc.innerHTML =
-    '<div class="sis-icons">' + DATE_ITEMS.map(it => {
+    '<div class="sis-icons">' + DATE_ITEMS.filter(it => !(it.p3Only && isPivot4())).map(it => {
       const v = _editingDateValues[it.key] || '';
       const got = !!v && String(v).trim() !== '';
       const dtxt = got ? formatDateShort(v) : '—';
