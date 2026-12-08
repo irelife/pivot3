@@ -202,8 +202,10 @@ function testPage(list){
     c4.keys.indexOf('keyPrep') >= 0 &&
     c4.keys.indexOf('keyPrep') < c4.keys.indexOf('keyExchange'),
     { keyPrep:c4.keys.indexOf('keyPrep'), keyExchange:c4.keys.indexOf('keyExchange') });
- ok('★★ 鍵渡しメールの次にある（鍵のことが並ぶ）',
-    c4.keys.indexOf('keyPrep') === c4.keys.indexOf('keyMail') + 1, c4.keys);
+ // 12/9 サイ決定：PIVOT4 から「鍵渡しメール」「電子署名」を外した（p3Only）。鍵準備は請求書の次・鍵交換の直前に並ぶ
+ok('★★ PIVOT4 に鍵渡しメール・電子署名が出ない', c4.keys.indexOf('keyMail') < 0 && c4.keys.indexOf('esignDate') < 0, c4.keys);
+ok('★★ 鍵準備は鍵交換の直前にある（鍵のことが並ぶ）',
+    c4.keys.indexOf('keyPrep') >= 0 && c4.keys.indexOf('keyPrep') + 1 === c4.keys.indexOf('keyExchange'), c4.keys);
  ok('★★ 押すと取得ずみになる', c4.onGot === true, c4.onGot);
  ok('★★ 押すと、今日の日付が自動でつく', c4.onDate === todayStr, { got:c4.onDate, today:todayStr });
  ok('★★ カードに日付と OK が出る',
