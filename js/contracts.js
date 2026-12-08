@@ -17,7 +17,8 @@ function saveAll(d){
   try{ if(typeof window.pushFeatureToCloud==='function'){ window.pushFeatureToCloud('contracts'); } }catch(e){}
 }
 function genId(){ return 'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
-function today(){ return new Date().toISOString().slice(0,10); }
+// 日本時間の今日（12/9 カ1：toISOString は UTC なので 0〜9時の保存が前の日になっていた）
+function today(){ const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
  
 // ステージ定義(順序が「標準的な流れ」。ただしドラッグは自由)
 // ===== カード用アイコン(インラインSVG・モノトーン) =====
