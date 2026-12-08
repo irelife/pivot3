@@ -17,7 +17,8 @@ function saveAll(d){
   try{ if(typeof window.pushFeatureToCloud==='function'){ window.pushFeatureToCloud('contracts'); } }catch(e){}
 }
 function genId(){ return 'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
-function today(){ return new Date().toISOString().slice(0,10); }
+// 日本時間の今日（12/9 カ1：toISOString は UTC なので 0〜9時の保存が前の日になっていた）
+function today(){ const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
  
 // ステージ定義(順序が「標準的な流れ」。ただしドラッグは自由)
 // ===== カード用アイコン(インラインSVG・モノトーン) =====
@@ -2734,12 +2735,9 @@ function renderSheetItemSummary(){
   const shownItems = displayItems(tmp);              // AD等の表示専用も出す
   const gotCount = applicableItems(tmp).filter(it => itemGot(tmp, it)).length;  // 取得数は達成項目のみ
   // フォーム値と取得日を同期(手入力で変えた場合も反映)
+  // 日付のない取得済みの項目に今日を入れない（12/9 カ1：開くだけで 12/08 が入っていた）。日付はタップで取得にした時だけ入る
   applicableItems(tmp).forEach(it => {
-    if(itemGot(tmp, it)){
-      if(!_editingItemDates[it.key]) _editingItemDates[it.key] = today();
-    } else {
-      delete _editingItemDates[it.key];
-    }
+    if(!itemGot(tmp, it)) delete _editingItemDates[it.key];
   });
   // 各アイテムのHTMLを生成(タップで取得⇄解除、取得済みは状態色で表示)
   const itemHtml = (it) => {
@@ -3580,12 +3578,9 @@ function buildContractObject(){
     c[it.key] = _editingItemValues[it.key] || '';
   });
   c.itemDates = Object.assign({}, _editingItemDates || {});
+  // 保存しても、日付のない項目に今日を入れない（12/9 カ1）
   ITEMS.forEach(it => {
-    if(itemGot(c, it)){
-      if(!c.itemDates[it.key]) c.itemDates[it.key] = today();
-    } else {
-      delete c.itemDates[it.key];
-    }
+    if(!itemGot(c, it)) delete c.itemDates[it.key];
   });
   // マンスリーカードの状態を dealStatus に反映
   if(_editingMonthly){
