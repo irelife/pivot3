@@ -2386,21 +2386,24 @@
   function writeCtLog(jobs){
     if(!jobs || !jobs.length) return;
     var who = me() || '(名前なし)', at = new Date().toISOString();
+    /* ★2026/12/09 自動でつけた名前（名前なし-…）の端末は、つけた時刻と画面も履歴に残します */
+    var dv = null;
+    try{ if(/^名前なし-/.test(who)) dv = JSON.parse(localStorage.getItem(pfx() + 'device_auto') || 'null'); }catch(e){ dv = null; }
     var until = new Date(Date.now() + 30 * 86400000).toISOString();
     var batch = db().batch(), wrote = 0, i, j, f;
     for(i = 0; i < jobs.length && wrote < 300; i++){
       var job = jobs[i], prev = job.prev || null;
       if(job.skip) continue;                               /* もう消えていたので、履歴には残しません */
       if(job.kind === 'del'){
-        batch.set(logCol().doc(), { at:at, by:who, bld:'(契約)', name:'契約　' + (job.label || job.id),
+        batch.set(logCol().doc(), { at:at, by:who, dev:dv, bld:'(契約)', name:'契約　' + (job.label || job.id),
                                     kind:'契約を削除', note:'' });
-        batch.set(trashCol().doc(), { at:at, by:who, until:until, kind:'contract',
+        batch.set(trashCol().doc(), { at:at, by:who, dev:dv, until:until, kind:'contract',
                                       bld:'(契約)', name:'契約　' + (job.label || job.id),
                                       no:job.id, data:prev || {} });
         wrote += 2; continue;
       }
       if(!prev){
-        batch.set(logCol().doc(), { at:at, by:who, bld:'(契約)', name:'契約　' + (job.label || job.id),
+        batch.set(logCol().doc(), { at:at, by:who, dev:dv, bld:'(契約)', name:'契約　' + (job.label || job.id),
                                     kind:'契約を追加', note:'' });
         wrote++; continue;
       }
@@ -2418,7 +2421,7 @@
         if(!Object.prototype.hasOwnProperty.call(job.doc, f)){ one.was[f] = v0(prev[f]); one.now[f] = ''; any = true; }
       }
       if(!any) continue;
-      batch.set(logCol().doc(), { at:at, by:who, bld:'(契約)', name:'契約　' + (job.label || job.id),
+      batch.set(logCol().doc(), { at:at, by:who, dev:dv, bld:'(契約)', name:'契約　' + (job.label || job.id),
                                   kind:'変更', changed:[one] });
       wrote++;
     }
@@ -2449,8 +2452,14 @@
       try{ if(typeof window.pvSetDeviceName === 'function') window.pvSetDeviceName(); }catch(e){}
       if(!me()){
         try{
-          var an = '名前なし-' + Math.random().toString(36).slice(2, 6);
+          var d0 = new Date(), mob = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || '');
+          var an = '名前なし-' + ('0' + (d0.getMonth() + 1)).slice(-2) + ('0' + d0.getDate()).slice(-2) +
+                   '-' + (mob ? 'スマホ' : 'PC') + '-' + Math.random().toString(36).slice(2, 6);
           localStorage.setItem(pfx() + 'device_name', an);
+          /* ★ イロハ（12/9）：あとで「どの端末か」を見分けられるように、つけた時刻と画面を控えます */
+          localStorage.setItem(pfx() + 'device_auto', JSON.stringify({ name:an, made:d0.toISOString(),
+            ua:String(navigator.userAgent || '').slice(0, 160), page:String(location.pathname || '').slice(-60),
+            w:(window.screen && screen.width) || 0, h:(window.screen && screen.height) || 0 }));
           try{ console.warn('[E] 端末の名前がないので「' + an + '」とつけました'); }catch(x){}
         }catch(e){}
       }
