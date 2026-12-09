@@ -2440,11 +2440,20 @@
     if(list && !list.length) list = null;
     var jobs = [];
 
-    /* ★2026/12/09 ア20）名前のない端末では、契約を保存しません。
-         どの画面が書いたか分からないと、おかしな保存を止められません。 */
+    /* ★2026/12/09 ア20）名前のない端末は、名前をつけてから保存します。
+         どの画面が書いたか分からないと、おかしな保存を止められません。
+         ただし、ふつうの保存まで止めると今より悪くなるので（PR57 の検査）、
+         名前を入れてもらえなかったときは「名前なし-xxxx」を自動でつけて、
+         保存はそのまま続けます（だれが書いたかは、この名前で見分けます）。 */
     if(map && !me()){
       try{ if(typeof window.pvSetDeviceName === 'function') window.pvSetDeviceName(); }catch(e){}
-      if(!me()){ var en = new Error('noname'); en.__noname = true; return Promise.reject(en); }
+      if(!me()){
+        try{
+          var an = '名前なし-' + Math.random().toString(36).slice(2, 6);
+          localStorage.setItem(pfx() + 'device_name', an);
+          try{ console.warn('[E] 端末の名前がないので「' + an + '」とつけました'); }catch(x){}
+        }catch(e){}
+      }
     }
     var stepC = !map ? Promise.resolve(null) : (function(){
       var pl;
