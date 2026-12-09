@@ -126,7 +126,7 @@ let P=0,F=0; const ok=(n,c,x)=>{ if(c){P++;console.log('  ✅ '+n);} else {F++;c
  await push();
  const c2 = await ctCloud('c2');
  ok('★★ クラウドの c2 は、裏で進めた中身のまま（上書きされない）', !!c2 && c2.status==='契約書送付' && c2.contractor==='契約者2', c2 && [c2.status, c2.contractor]);
- ok('★ 「中身が古くなっています」と知らせた', dlg.some(m=>/古くなって/.test(m)), dlg);
+ ok('★ 「中身が新しくなっています（保存していません）」と知らせた', dlg.some(m=>/中身が新しくなっています/.test(m)), dlg);
 
  console.log('\n❹ 画面のエラー');
  ok('★ エラーなし', errs.length===0, errs);
