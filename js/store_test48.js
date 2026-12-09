@@ -1457,6 +1457,16 @@
 
   /* ★2026/12/09 ア20）古い画面からの保存を止めたときの知らせ。
        上書きする選択肢は出しません（読み直すだけ）。 */
+  function ctStop(e){
+    if(e && e.__stale){ tellStale(e.__stale); return; }
+    if(e && e.__noname){
+      status('error', '⚠️ 端末の名前がないので保存していません');
+      try{ alert('この端末の名前がないので、保存していません。\n\n設定 →「この端末の名前」で名前を入れてから、もう一度保存してください。'); }catch(x){}
+      return;
+    }
+    if(e && e.__conflict){ tellConflict(e.__conflict); }
+  }
+
   function tellStale(bad){
     var names = [], i;
     for(i = 0; i < bad.length && i < 5; i++) names.push('・' + bad[i].name);
@@ -1727,6 +1737,8 @@
             return r;
           }, function(e){
             try{ console.warn('[E] 物件0件のときの 契約・オーナー保存に失敗', e); }catch(x){}
+            /* ★2026/12/09 ア20）止めた保存は、画面に知らせます（黙って捨てない） */
+            if(e && (e.__stale || e.__noname || e.__conflict)){ ctStop(e); return { ok:false, error:(e.__stale ? 'stale' : (e.__noname ? 'noname' : 'conflict')) }; }
             return r;
           });
         });
@@ -1827,7 +1839,7 @@
         return seen ? readSince(seen) : readAll('保存のあとの読み直し');
       };
       return saveCtOw(body).then(afterRead, function(e){
-        if(e && (e.__conflict || e.__cancel)) throw e;
+        if(e && (e.__conflict || e.__cancel || e.__stale || e.__noname)) throw e;
         try{ console.warn('[E] 契約・オーナーの保存でつまずきました', e); }catch(x){}
         return afterRead();
       });
