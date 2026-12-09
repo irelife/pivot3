@@ -1455,6 +1455,39 @@
     });
   }
 
+  /* ★2026/12/09 ア20）古い画面からの保存を止めたときの知らせ。
+       上書きする選択肢は出しません（読み直すだけ）。 */
+  function ctStop(e){
+    if(e && e.__stale){ tellStale(e.__stale); return; }
+    if(e && e.__noname){
+      status('error', '⚠️ 端末の名前がないので保存していません');
+      try{ alert('この端末の名前がないので、保存していません。\n\n設定 →「この端末の名前」で名前を入れてから、もう一度保存してください。'); }catch(x){}
+      return;
+    }
+    if(e && e.__conflict){ tellConflict(e.__conflict); }
+  }
+
+  function tellStale(bad){
+    var names = [], i;
+    for(i = 0; i < bad.length && i < 5; i++) names.push('・' + bad[i].name);
+    status('error', '⚠️ この画面の中身が古くなっています（保存していません）');
+    try{
+      window.alert('この画面を開いたあとで、PIVOT4 の中身が新しくなっています。\n' +
+                   '古い中身で上書きしないように、保存も削除もしていません。\n\n' +
+                   names.join('\n') + (bad.length > 5 ? '\n・ほか ' + (bad.length - 5) + ' 件' : '') + '\n\n' +
+                   '［OK］を押すと、新しい中身を読み直します。\n' +
+                   'この画面で入れた内容は、読み直したあとで入れ直してください。');
+    }catch(e){}
+    /* 古いカードの手元の控えを捨てて、クラウドから読み直させます */
+    try{
+      var k = ctLS(), cur = JSON.parse(localStorage.getItem(k) || '{}') || {}, sgs = readMap(ctSigK()), rvs = readMap(ctRevK());
+      for(i = 0; i < bad.length; i++){ delete cur[bad[i].id]; delete sgs[bad[i].id]; delete rvs[bad[i].id]; }
+      localStorage.setItem(k, JSON.stringify(cur)); writeMap(ctSigK(), sgs); writeMap(ctRevK(), rvs);
+      if(typeof window.__pvUnsent === 'object' && window.__pvUnsent && window.__pvUnsent.clear) window.__pvUnsent.clear();
+    }catch(e){}
+    try{ setTimeout(function(){ location.reload(); }, 300); }catch(e){}
+  }
+
   function tellConflict(bad){
     var names = [], i;
     for(i = 0; i < bad.length && i < 5; i++) names.push('・' + bad[i].name + (bad[i].by ? '（' + bad[i].by + 'さんが保存）' : ''));
@@ -1704,6 +1737,8 @@
             return r;
           }, function(e){
             try{ console.warn('[E] 物件0件のときの 契約・オーナー保存に失敗', e); }catch(x){}
+            /* ★2026/12/09 ア20）止めた保存は、画面に知らせます（黙って捨てない） */
+            if(e && (e.__stale || e.__noname || e.__conflict)){ ctStop(e); return { ok:false, error:(e.__stale ? 'stale' : (e.__noname ? 'noname' : 'conflict')) }; }
             return r;
           });
         });
@@ -1804,7 +1839,7 @@
         return seen ? readSince(seen) : readAll('保存のあとの読み直し');
       };
       return saveCtOw(body).then(afterRead, function(e){
-        if(e && (e.__conflict || e.__cancel)) throw e;
+        if(e && (e.__conflict || e.__cancel || e.__stale || e.__noname)) throw e;
         try{ console.warn('[E] 契約・オーナーの保存でつまずきました', e); }catch(x){}
         return afterRead();
       });
@@ -1862,6 +1897,15 @@
       if(e && e.__cancel){
         status('idle', '');
         return { ok:false, message:'保存を取りやめました' };
+      }
+      if(e && e.__stale){
+        tellStale(e.__stale);
+        return { ok:false, error:'stale', message:'この画面の中身が古くなっています。読み直してください' };
+      }
+      if(e && e.__noname){
+        status('error', '⚠️ 端末の名前がないので保存していません');
+        try{ alert('この端末の名前がないので、保存していません。\n\n設定 →「この端末の名前」で名前を入れてから、もう一度保存してください。'); }catch(x){}
+        return { ok:false, error:'noname', message:'端末の名前を入れてください' };
       }
       if(e && e.__conflict){
         tellConflict(e.__conflict);
@@ -2226,17 +2270,27 @@
       var jobs = [], i, c;
       for(i = 0; i < pl.changed.length; i++){
         c = pl.changed[i];
-        jobs.push({ kind:'set', id:c.id, base:c.base, doc:c.doc, sig:c.sig, ref:ctCol().doc(c.id), label:c.label });
+        jobs.push({ kind:'set', id:c.id, base:c.base, bsig:c.bsig, doc:c.doc, sig:c.sig, ref:ctCol().doc(c.id), label:c.label });
       }
       for(i = 0; i < pl.removed.length; i++){
-        jobs.push({ kind:'del', id:pl.removed[i].id, base:pl.removed[i].base, ref:ctCol().doc(pl.removed[i].id), label:pl.removed[i].label });
+        jobs.push({ kind:'del', id:pl.removed[i].id, base:pl.removed[i].base, bsig:pl.removed[i].bsig, ref:ctCol().doc(pl.removed[i].id), label:pl.removed[i].label });
       }
       var gets = [];
       for(i = 0; i < jobs.length; i++) gets.push(tx.get(jobs[i].ref));
       return Promise.all(gets).then(function(snaps){
-        var bad = [], j, cur, d;
+        var bad = [], stale = [], j, cur, d, cs0;
         for(j = 0; j < jobs.length; j++){
           jobs[j].prev = snaps[j].exists ? (snaps[j].data() || null) : null;
+          /* ★2026/12/09 ア20）中身でも古さを見ます。
+               GAS は版番号を上げずに書くので、版番号だけでは
+               「この画面が読んだあとで GAS が進めた中身」に気づけませんでした。
+               12/9 0:47 と 9:17 に、開きっぱなしの古い画面が
+               契約を消し、古い中身で上書きしたのはこれです。
+               クラウドの中身が、この画面が最後に読んだ中身と違えば、保存も削除もしません。 */
+          if(jobs[j].prev && jobs[j].bsig !== undefined){
+            try{ cs0 = sig(ctDoc(jobs[j].id, ctFrom(jobs[j].prev))); }catch(x){ cs0 = jobs[j].bsig; }
+            if(cs0 !== jobs[j].bsig){ stale.push({ kind:'c', id:jobs[j].id, name:jobs[j].label }); continue; }
+          }
           cur = snaps[j].exists ? ((snaps[j].data() || {}).rev || 0) : 0;
           /* ★ 消したい契約が、もうクラウドに無いとき。
                ほかの端末が先に消しただけです。やりたかったことは済んでいます。
@@ -2246,6 +2300,7 @@
           if(cur !== jobs[j].base) bad.push({ kind:'c', id:jobs[j].id, name:jobs[j].label,
                                               by:(jobs[j].prev && jobs[j].prev.updatedBy2) || '' });
         }
+        if(stale.length){ var es = new Error('stale'); es.__stale = stale; throw es; }
         if(bad.length){ var e = new Error('conflict'); e.__conflict = bad; throw e; }
         for(j = 0; j < jobs.length; j++){
           if(jobs[j].skip) continue;                       /* もう消えている */
@@ -2306,7 +2361,7 @@
       /* ★ v28）中身が空になった契約は、送りません */
       if(revs[id] !== undefined && !ctBody(map[id])){ hollow.push(id); continue; }
       if(sigs[id] !== s){
-        changed.push({ id:id, doc:d, sig:s, base:(revs[id] || 0),
+        changed.push({ id:id, doc:d, sig:s, base:(revs[id] || 0), bsig:sigs[id],
                        label:((map[id] && (map[id].property || '')) + ' ' + (map[id] && (map[id].room || '')) + ' ' +
                               (map[id] && (map[id].contractor || ''))).trim() || id });
       }
@@ -2318,7 +2373,7 @@
     }
     for(id in revs){
       if(!Object.prototype.hasOwnProperty.call(revs, id)) continue;
-      if(!Object.prototype.hasOwnProperty.call(map, id)) removed.push({ id:id, base:(revs[id] || 0), label:id });
+      if(!Object.prototype.hasOwnProperty.call(map, id)) removed.push({ id:id, base:(revs[id] || 0), bsig:sigs[id], label:id });
     }
     if(hollow.length){
       try{ console.warn('[E] 中身が空になった契約 ' + hollow.length + ' 件は送りませんでした', hollow); }catch(e){}
@@ -2331,21 +2386,24 @@
   function writeCtLog(jobs){
     if(!jobs || !jobs.length) return;
     var who = me() || '(名前なし)', at = new Date().toISOString();
+    /* ★2026/12/09 自動でつけた名前（名前なし-…）の端末は、つけた時刻と画面も履歴に残します */
+    var dv = null;
+    try{ if(/^名前なし-/.test(who)) dv = JSON.parse(localStorage.getItem(pfx() + 'device_auto') || 'null'); }catch(e){ dv = null; }
     var until = new Date(Date.now() + 30 * 86400000).toISOString();
     var batch = db().batch(), wrote = 0, i, j, f;
     for(i = 0; i < jobs.length && wrote < 300; i++){
       var job = jobs[i], prev = job.prev || null;
       if(job.skip) continue;                               /* もう消えていたので、履歴には残しません */
       if(job.kind === 'del'){
-        batch.set(logCol().doc(), { at:at, by:who, bld:'(契約)', name:'契約　' + (job.label || job.id),
+        batch.set(logCol().doc(), { at:at, by:who, dev:dv, bld:'(契約)', name:'契約　' + (job.label || job.id),
                                     kind:'契約を削除', note:'' });
-        batch.set(trashCol().doc(), { at:at, by:who, until:until, kind:'contract',
+        batch.set(trashCol().doc(), { at:at, by:who, dev:dv, until:until, kind:'contract',
                                       bld:'(契約)', name:'契約　' + (job.label || job.id),
                                       no:job.id, data:prev || {} });
         wrote += 2; continue;
       }
       if(!prev){
-        batch.set(logCol().doc(), { at:at, by:who, bld:'(契約)', name:'契約　' + (job.label || job.id),
+        batch.set(logCol().doc(), { at:at, by:who, dev:dv, bld:'(契約)', name:'契約　' + (job.label || job.id),
                                     kind:'契約を追加', note:'' });
         wrote++; continue;
       }
@@ -2363,7 +2421,7 @@
         if(!Object.prototype.hasOwnProperty.call(job.doc, f)){ one.was[f] = v0(prev[f]); one.now[f] = ''; any = true; }
       }
       if(!any) continue;
-      batch.set(logCol().doc(), { at:at, by:who, bld:'(契約)', name:'契約　' + (job.label || job.id),
+      batch.set(logCol().doc(), { at:at, by:who, dev:dv, bld:'(契約)', name:'契約　' + (job.label || job.id),
                                   kind:'変更', changed:[one] });
       wrote++;
     }
@@ -2385,6 +2443,27 @@
     if(list && !list.length) list = null;
     var jobs = [];
 
+    /* ★2026/12/09 ア20）名前のない端末は、名前をつけてから保存します。
+         どの画面が書いたか分からないと、おかしな保存を止められません。
+         ただし、ふつうの保存まで止めると今より悪くなるので（PR57 の検査）、
+         名前を入れてもらえなかったときは「名前なし-xxxx」を自動でつけて、
+         保存はそのまま続けます（だれが書いたかは、この名前で見分けます）。 */
+    if(map && !me()){
+      try{ if(typeof window.pvSetDeviceName === 'function') window.pvSetDeviceName(); }catch(e){}
+      if(!me()){
+        try{
+          var d0 = new Date(), mob = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || '');
+          var an = '名前なし-' + ('0' + (d0.getMonth() + 1)).slice(-2) + ('0' + d0.getDate()).slice(-2) +
+                   '-' + (mob ? 'スマホ' : 'PC') + '-' + Math.random().toString(36).slice(2, 6);
+          localStorage.setItem(pfx() + 'device_name', an);
+          /* ★ イロハ（12/9）：あとで「どの端末か」を見分けられるように、つけた時刻と画面を控えます */
+          localStorage.setItem(pfx() + 'device_auto', JSON.stringify({ name:an, made:d0.toISOString(),
+            ua:String(navigator.userAgent || '').slice(0, 160), page:String(location.pathname || '').slice(-60),
+            w:(window.screen && screen.width) || 0, h:(window.screen && screen.height) || 0 }));
+          try{ console.warn('[E] 端末の名前がないので「' + an + '」とつけました'); }catch(x){}
+        }catch(e){}
+      }
+    }
     var stepC = !map ? Promise.resolve(null) : (function(){
       var pl;
       try{ pl = planCts(map); }catch(e){ return Promise.resolve([]); }
