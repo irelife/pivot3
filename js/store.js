@@ -68,6 +68,20 @@
   /* ---------- 共通 ---------- */
   function pfx(){ return (typeof insPrefix === 'function') ? insPrefix() : 'pivot_'; }
   var INS = pfx().replace(/_+$/, '') || 'pivot';
+  /* PIVOT4: staged interim guard; never change other instances. */
+  var SOL_P4 = INS === 'pivot4';
+  var solNewBlds = Object.create(null);
+  if(SOL_P4) window.__pvSolMarkNewBld = function(id){ if(id) solNewBlds[id] = true; };
+  function solP4Block(job, snap, fprs){
+    var exists = !!snap.exists;
+    var data = exists ? (snap.data() || {}) : {};
+    var rev = data.rev || 0;
+    if(job.kind === 'del') return '物件の完全削除を停止中';
+    if(!exists) return (job.isNew && job.base === 0 && solNewBlds[job.id]) ? '' : '新規登録の明示操作がありません';
+    if(job.isNew || job.base !== rev || !job.diff || !fprs[job.id]) return '最新の版・編集元を確認できません';
+    if(job.diff.del && job.diff.del.some(function(k){ return k.indexOf('s:') === 0; })) return '区画の完全削除を停止中';
+    return '';
+  }
   function db(){ return firebase.firestore(); }
   function col(){ return db().collection(INS).doc('data').collection('buildings'); }
   function revKey(){ return pfx() + 'fs_rev';  }   /* 物件ごとの版番号 */
@@ -1035,6 +1049,7 @@
      そうならないよう、先に Firestore を読んで土台を作ります。 */
   function ensureBase(){
     if(count(readMap(revKey())) > 0) return Promise.resolve(true);
+    if(SOL_P4) return Promise.resolve(false);
     return readAll('版番号の土台づくり').then(function(fs){
       if(!fs) return false;
       writeMap(revKey(), fs.revs);
@@ -1263,6 +1278,15 @@
           jobs[j].prev = snaps[j].exists ? (snaps[j].data() || null) : null;   /* 履歴・ごみ箱用 */
           cur = snaps[j].exists ? ((snaps[j].data() || {}).rev || 0) : 0;
 
+          if(SOL_P4){
+            var reason4 = solP4Block(jobs[j], snaps[j], fprs0);
+            if(reason4){
+              bad.push({ kind:'b', id:jobs[j].id, name:jobs[j].name + '（' + reason4 + '）',
+                         by:(jobs[j].prev && jobs[j].prev.updatedBy) || '' });
+              continue;
+            }
+          }
+
           /* ★★ 物件をまるごと消すときは、これまでどおり版番号を見ます。
                  だれかが直した直後に消すのは、確かめたいからです。      */
           if(jobs[j].kind === 'del'){
@@ -1322,6 +1346,11 @@
          *   ぶつかった中身は上書きしないので、守りは変わりません。
          *   ぶつかったことは、これまでどおりお知らせします。          */
         var okJobs = jobs, bj;
+        if(SOL_P4 && bad.length){
+          var conflict4 = new Error('PIVOT4 verified write rejected');
+          conflict4.__conflict = bad;
+          throw conflict4;
+        }
         if(bad.length){
           okJobs = [];
           for(bj = 0; bj < jobs.length; bj++){
@@ -1489,6 +1518,11 @@
   }
 
   function tellConflict(bad){
+    if(SOL_P4){
+      status('error','⚠️ 最新との競合または削除保護のため保存を停止');
+      try{ window.alert('保存を止めました。\n古い端末の内容で強制上書きはできません。\n入力した内容を残したまま、最新の記録と確認してください。'); }catch(e){}
+      return;
+    }
     var names = [], i;
     for(i = 0; i < bad.length && i < 5; i++) names.push('・' + bad[i].name + (bad[i].by ? '（' + bad[i].by + 'さんが保存）' : ''));
     status('error', '⚠️ 他の人が先に保存しました');
@@ -1608,6 +1642,7 @@
   }
 
   function onSide(P, url, body, t, act){
+    if(SOL_P4 && act === 'saveBuildings') return noEscape('PIVOT4: 控えへの直接保存を停止');
     if(sideOK(act, body)) return P(url, body, t);
     try{ console.warn('[D] ' + act + ' は送りませんでした（クラウドとまだ違います。本線の保存にまかせます）'); }catch(e){}
     return Promise.resolve({ ok:true, skipped:true,
@@ -1695,7 +1730,10 @@
     }
 
     if(_loaded){
-      return ensureBase().then(function(){ return saveNow(P, url, body, t, bl); })
+      return ensureBase().then(function(ready){
+        if(SOL_P4 && !ready) return noEscape('PIVOT4: 最新の版番号の控えがありません');
+        return saveNow(P, url, body, t, bl);
+      })
                          .catch(function(){ return noEscape('土台づくりに失敗'); });
     }
 
@@ -1705,6 +1743,7 @@
        　・他の人の修正が消える
        のどちらも起こります。増える向きも減る向きも、どちらも危険です。
        そこで「読み込む前に、中身が変わる保存」は一切通しません。 */
+    if(SOL_P4) return noEscape('PIVOT4: 最新の物件を読み込む前の保存を停止');
     return readAll('保存の前の確かめ').then(function(fs){
       /* ★ クラウドが1件も読めないとき。
            移行前（まだ1件も無い）なら、従来どおり通します。
@@ -1834,6 +1873,7 @@
        *
        *  目印を持っていない端末のときだけ、ぜんぶ読みます。         */
       var afterRead = function(){
+        if(SOL_P4) return readAll('PIVOT4: 保存後の全件確認');
         var seen = '';
         try{ seen = String(localStorage.getItem(lastSeenKey()) || ''); }catch(e){ seen = ''; }
         return seen ? readSince(seen) : readAll('保存のあとの読み直し');
@@ -1885,6 +1925,12 @@
         }
       }
       _fsDone = true;      /* ここまで来ていれば、クラウド（Firestore）には入っています */
+      if(SOL_P4 && (!fs || fs.partial || !count(fs.buildings))){
+        fsDrop();
+        status('error','⚠️ クラウド全件未確認のため控えへ送っていません');
+        return {ok:true,warn:'sheet-pending',message:'控えへの送信は保留です'};
+      }
+      if(SOL_P4) body.payload.buildings = fs.buildings;
       /* ★ 呼び鈴を鳴らします。ほかの端末が、すぐ取りに来られるようにします */
       try{ if(window.__pvRealtime && typeof window.__pvRealtime.ring === 'function') window.__pvRealtime.ring(); }catch(e){}
       fsDrop();            /* ★ 中身が変わったので、読んだものの使い回しをやめます */
@@ -3856,6 +3902,7 @@
          *  安全のため、クラウドが本当に0件のときだけ動きます。
          *  1件でも入っていれば、何もしません（上書き事故を防ぎます）。 */
         window.__pvSeedBlds = function(){
+          if(SOL_P4) return Promise.resolve({ok:false,why:'PIVOT4は検証済み移行経路からのみ初期投入します'});
           var mine = {};
           try{ mine = (typeof pbLoadAll === 'function') ? (pbLoadAll() || {}) : {}; }catch(e){ mine = {}; }
           var ids = [], k;
