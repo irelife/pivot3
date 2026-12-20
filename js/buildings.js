@@ -539,6 +539,10 @@ function renderList(){
 
 // 物件を一覧画面から削除
 function deleteBldFromList(id){
+  if(typeof insPrefix === 'function' && insPrefix() === 'pivot4_'){
+    alert('PIVOT4では誤削除を防ぐため、完全削除を一時停止しています。復元できる削除方式へ切り替えるまでお待ちください。');
+    return;
+  }
   const all = loadAll();
   const b = all[id];
   if(!b){ alert('物件が見つかりません'); return; }
@@ -3513,6 +3517,10 @@ let _lastRemovedSpotIdx = null;
 let _undoTimer = null;
 
 function removeSpot(idx){
+  if(typeof insPrefix === 'function' && insPrefix() === 'pivot4_'){
+    alert('PIVOT4では誤削除を防ぐため、完全削除を一時停止しています。復元できる削除方式へ切り替えるまでお待ちください。');
+    return;
+  }
   const currentSpots = collectSpotsFromForm();
   if(idx < 0 || idx >= currentSpots.length) return;
   const s = currentSpots[idx];
@@ -3795,6 +3803,9 @@ function saveBld(){
       }
     }
     id = genId();
+    if(typeof insPrefix === 'function' && insPrefix() === 'pivot4_' && typeof window.__pvSolMarkNewBld === 'function'){
+      window.__pvSolMarkNewBld(id);
+    }
   }
 
   all[id] = {
@@ -3827,6 +3838,10 @@ function saveBld(){
 // 削除
 // ==============================
 function deleteBld(){
+  if(typeof insPrefix === 'function' && insPrefix() === 'pivot4_'){
+    alert('PIVOT4では誤削除を防ぐため、完全削除を一時停止しています。復元できる削除方式へ切り替えるまでお待ちください。');
+    return;
+  }
   if(!currentEditId) return;
   const all = loadAll();
   const b = all[currentEditId];
