@@ -879,7 +879,7 @@ function backgroundPull(){
  
 async function loginPull(opt){
   const url = (typeof getCloudUrl === 'function') ? getCloudUrl() : '';
-  if(!url) return;
+  if(!url){ if(insPrefix()==='pivot4_') throw new Error('source-unconfigured'); return; }
   const r = await postToGas(url, { action:'load' });
   if(!(r && r.ok)) throw new Error('load failed');
   const payload = r.payload || {};
@@ -887,6 +887,10 @@ async function loginPull(opt){
   const contracts = payload.contracts || {};
   // うしろで取り込んでいる間に編集していたら、その内容を消さずに送信側へ回す
   if(opt && opt.keepLocalEdits && (_hasUnsavedChanges || _autoPushInFlight)){
+    if(insPrefix()==='pivot4_'){
+      setSyncStatus('error','⚠️ 未保存の編集を保持：最新取得を保留');
+      return;
+    }
     try{ setSyncStatus('idle',''); }catch(e){}
     try{ if(typeof pushNow === 'function') pushNow(); }catch(e){}
     return;
