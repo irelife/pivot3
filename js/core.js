@@ -194,6 +194,11 @@ try{ window.__pushNow = pushNow; }catch(e){}
 async function doAutoPush(){
   const url = (typeof getCloudUrl === 'function') ? getCloudUrl() : '';
   if(!url) return;
+  // PIVOT4: do not send a whole local snapshot to the GAS mirror if the authoritative store is unavailable.
+  if(insPrefix()==='pivot4_' && !pvStoreOwns()){
+    setSyncStatus('error', '⚠️ 原本未確認：保存保留');
+    return;
+  }
   _clearStalePushLock();   // 固まったロックがあれば解除
   if(_autoPushInFlight){ _autoPushPending = true; return; }
   _autoPushInFlight = true;
@@ -449,9 +454,13 @@ async function autoPullOnStart(){
         try{ pbCall('runAutoSwitch', false); }catch(e){}
         setSyncStatus('saved', '✅ 最新です');
       } else {
-        // ローカルが新しい → 取り込まず、こちらをクラウドへ送って揃える
-        setSyncStatus('idle','');
-        scheduleAutoPush();
+        // PIVOT4: a client timestamp is not proof of a newer server revision.
+        if(insPrefix()==='pivot4_'){
+          setSyncStatus('error', '⚠️ 端末の更新時刻だけでは最新と判断しません');
+        } else {
+          setSyncStatus('idle','');
+          scheduleAutoPush();
+        }
       }
       setTimeout(() => { const e=document.getElementById('sync-status'); if(e && e.dataset.state==='saved') setSyncStatus('idle',''); }, 2000);
     } else {
@@ -945,6 +954,12 @@ async function loginPull(opt){
 async function forcePullLatest(){
   const url = (typeof getCloudUrl === 'function') ? getCloudUrl() : '';
   if(!url) return;
+  // PIVOT4: read/refresh must never initiate a write. Preserve pending edits for explicit conflict resolution.
+  if(insPrefix()==='pivot4_' && (_hasUnsavedChanges || _autoPushInFlight)){
+    if(_autoPushTimer){ clearTimeout(_autoPushTimer); _autoPushTimer = null; }
+    setSyncStatus('error', '⚠️ 未保存の編集があります：最新取得と自動送信を保留');
+    return;
+  }
   _clearStalePushLock();   // 固まったロックがあれば解除(ロゴ取り込みが詰まらないように)
   // 未保存の変更があれば、確認を出さずに、まず保存(送信)を済ませてから最新を取り込む。
   // (自動保存される仕組みなので、いちいち確認は出さない)

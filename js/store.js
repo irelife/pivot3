@@ -41,6 +41,10 @@
           var act = body && body.action;
           var NG = { save:1, saveBuildings:1, saveContractsOnly:1, saveOwnersOnly:1,
                      deleteContract:1, uploadImage:1, deleteImage:1 };
+          // PIVOT4: a fallback mirror is not a verified source even for display.
+          if(act === 'load' && typeof insPrefix === 'function' && insPrefix() === 'pivot4_'){
+            return Promise.resolve({ok:false,error:'firebase-unavailable',message:'原本未確認：最新取得を保留しました'});
+          }
           if(NG[act]){
             try{ window.alert('クラウドの安全確認ができないため、保存しませんでした。\n\n' +
                               '通信の状態を確かめて、ページを開き直してください。'); }catch(e){}
@@ -620,6 +624,13 @@
     return Promise.all([gas, fsTriple(), ctGoneOnce()]).then(function(a){
       var r = a[0], fs = a[1][0], cts = a[1][1], ows = a[1][2];
       _fsReadOk = !!(fs && count(fs.buildings) > 0);
+      // PIVOT4 already has records: never treat an empty, cached or unreachable source as a migration trigger.
+      if(SOL_P4 && (!_fsReadOk || !cts || !ows || !count(cts.map))){
+        _loaded = false;
+        _fsReadOk = false;
+        status('error','⚠️ 原本未確認：最新取得を保留しました');
+        return {ok:false,error:'source-unverified',message:'原本未確認。控えの表では上書きしません'};
+      }
       /* ★ v25）「読めたか」と「中身があったか」は、別のことです。
            　　fs === null   → クラウドへ届かなかった（守りが要ります）
            　　fs があって0件 → 移行前。控えの表が正しい置き場です      */
@@ -3977,7 +3988,7 @@
         if(act === 'load'){
           return Promise.resolve(onLoad(P0, url, body, timeoutMs)).then(function(r){
             /* 前に消しそこねた契約が残っていれば、ここでも片づけます */
-            try{ flushCtDel(P0, url); }catch(e){}
+            try{ if(!SOL_P4 || (r && r.ok && !window.__pvInForcePull)) flushCtDel(P0, url); }catch(e){}
             return r;
           });
         }
