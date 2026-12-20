@@ -505,7 +505,7 @@
   try{ window.__pvFsDrop = fsDrop; }catch(e){}
   function fsTriple(){
     var now = Date.now();
-    if(_fsCache && (now - _fsCache.at) < FS_CACHE_MS){
+    if(!SOL_P4 && _fsCache && (now - _fsCache.at) < FS_CACHE_MS){
       try{ console.log('[D] 30秒以内なので、読んだものを使い回します'); }catch(e){}
       return Promise.resolve(_fsCache.v);
     }
@@ -513,7 +513,7 @@
       /* ★ v24）読めなかったものは、使い回しません。
            ここで控えてしまうと、電波が戻っても30秒は
            「読めなかった」まま答えつづけます。                */
-      if(v && v[0] && v[1] && v[2]) _fsCache = { at:Date.now(), v:v };
+      if(!SOL_P4 && v && v[0] && v[1] && v[2]) _fsCache = { at:Date.now(), v:v };
       return v;
     });
   }
@@ -616,7 +616,7 @@
   }
 
   function onLoad(P, url, body, t){
-    if(preCheck()){
+    if(!SOL_P4 && preCheck()){
       var lite = onLoadLight(P, url, body, t);
       if(lite) return lite;
     }
