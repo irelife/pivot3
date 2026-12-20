@@ -29,7 +29,7 @@ function buildPreview(bundle, expected) {
     if(holds.has(k)) fail('DUPLICATE_HOLD');
     holds.set(k,h.readiness);
   }
-  let slots=0, matchedHolds=0;
+  let slots=0, matchedHolds=0, unverified=0;
   for(const [id,d] of Object.entries(bundle.buildings)) {
     if(!isObject(d)||!Number.isSafeInteger(d.rev)||d.rev<0||!isObject(d.spots)) fail('INVALID_BUILDING');
     buildingRevisions[id]=d.rev;
@@ -37,8 +37,16 @@ function buildPreview(bundle, expected) {
     b.spots=Object.entries(d.spots).map(([no,s])=>{
       if(!isObject(s)) fail('INVALID_SLOT');
       slots++;
-      if(holds.has(JSON.stringify([id,no]))) matchedHolds++;
-      return structuredClone(s);
+      const held=holds.has(JSON.stringify([id,no]));
+      if(held) matchedHolds++;
+      const out=structuredClone(s);
+      // Never present a snapshot vacancy as usable. Unknown status is also held.
+      if(held || !['借','予','解'].includes(s.status)) {
+        out.migrationOriginalStatus=s.status ?? null;
+        out.status='要確認';
+        unverified++;
+      }
+      return out;
     }).sort(compareSpots);
     buildings[id]=b;
   }
@@ -52,7 +60,7 @@ function buildPreview(bundle, expected) {
   // Never pass this payload to legacy UI as live. Every vacancy is explicitly unverified.
   return {mode:'migration-preview-only',productionReady:false,sourceReadTime:bundle.source_read_time,
     buildings,contracts,owners:structuredClone(bundle.owners.list),buildingRevisions,contractRevisions,
-    holds:structuredClone(bundle.review_slots),liveVacancies:[]};
+    holds:structuredClone(bundle.review_slots),unverifiedSlots:unverified,liveVacancies:[]};
 }
 module.exports={buildPreview};
 if(require.main===module){
@@ -64,6 +72,7 @@ if(require.main===module){
  const r=buildPreview(input,expect);
  assert.equal(r.productionReady,false); assert.deepEqual(r.liveVacancies,[]); assert.equal(r.buildings.A.spots[0].no,'1');
  assert.equal(r.buildingRevisions.A,4); assert.equal(r.contractRevisions.X,2); assert.equal(r.holds.length,1);
+ assert.equal(r.buildings.A.spots[1].status,'要確認'); assert.equal(r.unverifiedSlots,1); assert.equal(r.buildings.A.spots[0].status,'借');
  assert.throws(()=>buildPreview({...input,ready_for_production:true},expect),/UNVERIFIED/);
  assert.throws(()=>buildPreview({...input,counts_match:false},expect),/UNVERIFIED/);
  assert.throws(()=>buildPreview({...input,owners:null},expect),/INCOMPLETE/);
