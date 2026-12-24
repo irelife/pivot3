@@ -245,8 +245,12 @@ ok('★★ 鍵準備は鍵交換の直前にある（鍵のことが並ぶ）',
        badge: !!kp,
        text: kp ? kp.textContent.replace(/\s+/g,'') : '',
        hasIcon: !!(kp && kp.querySelector('img')),
+       inMain: !!(kp && kp.closest('.ct-main')),
        inHead: !!(kp && kp.closest('.ct-head-left')),
-       noneWhenUnset: noneHtml.indexOf('ct-keyprep') < 0
+       okText: !!(kp && kp.querySelector('.kp-ok')),
+       noneWhenUnset: noneHtml.indexOf('ct-keyprep') < 0,
+       cardClass: (d.firstElementChild ? d.firstElementChild.className : ''),
+       noBandWhenUnset: noneHtml.indexOf('ct-kp-on') < 0
      };
    }, CARD);
    await pg.close();
@@ -260,13 +264,29 @@ ok('★★ 鍵準備は鍵交換の直前にある（鍵のことが並ぶ）',
  ok('★★ 札に日付が出る（12/01）', k4.text.indexOf('12/01') >= 0, k4.text);
  ok('★★ 札に「鍵準備」と書いてある', k4.text.indexOf('鍵準備') >= 0, k4.text);
  ok('★ 鍵の絵も付いている', k4.hasIcon === true, k4);
- ok('★★ 札は、個人／AD と同じ段にある（小さく収める）', k4.inHead === true, k4);
+ /* ★2026/12/24 その2「ちっちゃくて見えない」と言われたので、
+      上の段から、カードの右の空いているところへ移して大きくしました。 */
+ ok('★★ 札は、カードの右（本文の横）にある', k4.inMain === true, k4);
+ ok('★★ 上の段（個人／AD のとなり）には、もう置かない', k4.inHead === false, k4);
+ ok('★★ 「OK」と大きく出る', k4.okText === true && k4.text.indexOf('OK') >= 0, k4.text);
  ok('★★ 鍵準備がまだのカードには、札を出さない', k4.noneWhenUnset === true, k4);
+
+ /* ★2026/12/24 その3：鍵準備ずみのカードは、右のふちを水色にします（案3）。
+      いまの状態の色（赤＝不備あり など）は消しません。
+      消すと、不備ありの赤が見えなくなり、見落とすからです。      */
+ ok('★★ 鍵準備ずみのカードに、水色のふちの印（ct-kp-on）が付く',
+    k4.cardClass.indexOf('ct-kp-on') >= 0, k4.cardClass);
+ ok('★★ まだのカードには、ふちの印を付けない', k4.noBandWhenUnset === true, k4);
+ ok('★★ いまの状態の色は、消していない（不備ありなら赤のまま）',
+    k4.cardClass.indexOf('status-') >= 0, k4.cardClass);
+ ok('★★ PIVOT3 のカードには、ふちの印を付けない',
+    (k3.cardClass || '').indexOf('ct-kp-on') < 0, k3.cardClass);
  ok('★★ PIVOT3 のカードには出さない（これまでどおり）', k3.badge === false, k3);
 
  /* 札の見た目は PIVOT4 だけの css/pivot4.css に置きます */
  const kpCss = fs.readFileSync(path.join(DIR,'css','pivot4.css'),'utf8');
  ok('★★ 札の見た目は pivot4.css にある', /\.ct-keyprep/.test(kpCss));
+ ok('★★ ふちの水色も pivot4.css にある', /\.ct-kp-on::after/.test(kpCss));
  ok('★ PIVOT3 の index.html は pivot4.css を読んでいない', !/pivot4\.css/.test(p3html));
 
  await b.close();

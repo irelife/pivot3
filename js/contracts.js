@@ -833,18 +833,27 @@ function renderCard(c){
       if(!_kp || !itemGot(c, _kp)) return '';
       const _d = (c.itemDates && c.itemDates.keyPrep)
         ? String(c.itemDates.keyPrep).slice(5).replace('-', '/') : '';
-      return '<span class="ct-keyprep" title="鍵準備ずみ' + (_d ? '（' + _d + '）' : '') + '">' +
+      /* ★2026/12/24 その2：小さすぎて見えない、と言われました。
+           カードの右の空いているところに、大きく出します。 */
+      return '<div class="ct-keyprep" title="鍵準備ずみ' + (_d ? '（' + _d + '）' : '') + '">' +
                '<img src="' + ITEM_ICON.keyprep_done + '" alt="">' +
-               '鍵準備' + (_d ? '<b>' + esc(_d) + '</b>' : '') +
-             '</span>';
+               '<span class="kp-ttl">鍵準備</span>' +
+               '<span class="kp-ok">OK</span>' +
+               (_d ? '<span class="kp-date">' + esc(_d) + '</span>' : '') +
+             '</div>';
     }catch(e){ return ''; }
   })();
+
+  /* ★2026/12/24 その3：鍵準備ずみのカードは、右のふちを水色にします。
+       いまの状態の色（赤＝不備あり、緑＝契約日まだ など）は消しません。
+       消すと、不備ありの赤が見えなくなるからです。                 */
+  const keyPrepOn = (keyPrepHtml !== '');
 
   var _touch = ('ontouchstart' in window);
  　  // 契約日がまだ来ていないものは、カードを薄い緑にします（ct-future）
   const _dtc = daysToContract(c);
   const isFuture = (_dtc !== null && _dtc > 0 && !isDone && !c.archived);
-  return '<div class="ct-card status-' + status + (isDone ? ' done' : '') + (c.archived ? ' archived' : '') + (isFuture ? ' ct-future' : '') + '" data-id="' + c.id + '"' + (_touch ? '' : ' draggable="true"') +
+  return '<div class="ct-card status-' + status + (isDone ? ' done' : '') + (c.archived ? ' archived' : '') + (isFuture ? ' ct-future' : '') + (keyPrepOn ? ' ct-kp-on' : '') + '" data-id="' + c.id + '"' + (_touch ? '' : ' draggable="true"') +
 
     ' onclick="KB.onCardClick(event,\'' + c.id + '\')">' +
     '<button class="ct-card-del" title="この契約を削除" onclick="event.stopPropagation();KB.deleteCardContract(event,\'' + c.id + '\')">×</button>' +
@@ -853,7 +862,6 @@ function renderCard(c){
       '<span class="ct-head-left">' +
         '<span class="ct-type-label ct-type-' + ((c.type === '法人') ? 'corp' : 'indiv') + '">' + ((c.type === '法人') ? '法人' : '個人') + '</span>' +
         adLabelHtml +
-        keyPrepHtml +
       '</span>' +
       statusBox +
     '</div>' +
@@ -878,6 +886,7 @@ function renderCard(c){
         '</div>' +
         (c.memo ? '<div class="ct-memo">📝 ' + esc(c.memo).replace(/\n/g,'<br>') + '</div>' : '') +
       '</div>' +
+      keyPrepHtml +
     '</div>' +
     ((moveBtn || revertBtn) ? '<div class="ct-actions">' + revertBtn + moveBtn + '</div>' : '') +
   '</div>';
