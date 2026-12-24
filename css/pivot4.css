@@ -54,3 +54,37 @@
 @media (max-width:760px){
   #kb-view .ct-head{ min-height:38px; }
 }
+
+/* ★2026/12/24 鍵準備の札（トップ画面）
+   岡山からの依頼：「鍵準備したものが、このトップ画面で確認できるように」。
+   鍵の準備は怖いので、かなりチェックしている、とのこと。
+   カードを開かなくても、ここで一目で分かるようにします。
+   小さくていい、と言われているので、個人／AD の札と同じ高さに収めます。 */
+#kb-view .ct-keyprep{
+  display:inline-flex;
+  align-items:center;
+  gap:3px;
+  margin-left:5px;
+  padding:1px 6px 1px 4px;
+  border:1px solid #c9a227;
+  border-radius:999px;
+  background:#fff8e1;
+  color:#7a5d00;
+  font-size:.66rem;
+  font-weight:800;
+  line-height:1.5;
+  white-space:nowrap;
+}
+#kb-view .ct-keyprep img{
+  width:12px; height:12px;
+  flex-shrink:0;
+}
+#kb-view .ct-keyprep b{
+  margin-left:2px;
+  font-weight:800;
+  letter-spacing:.02em;
+}
+/* せまい画面では、日付だけにして場所を取らないようにします */
+@media (max-width:420px){
+  #kb-view .ct-keyprep{ padding:1px 5px 1px 3px; font-size:.62rem; }
+}

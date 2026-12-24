@@ -821,6 +821,25 @@ function renderCard(c){
   const adText = (adNum === 0) ? 'ADなし' : ('AD' + esc(String(adNum)) + '%');
   const adLabelHtml = '<span class="ct-ad-label' + adCls + '">' + adText + '</span>';
  
+  /* ★2026/12/24 岡山からの依頼。
+       「鍵準備したものが、トップ画面で分かるようにしてほしい。
+         鍵の準備は怖いので、かなりチェックしている」
+       カードを開かなくても一目で分かるよう、小さな札を出します。
+       PIVOT4 だけです（鍵準備のカード自体が PIVOT4 だけのため）。 */
+  const keyPrepHtml = (function(){
+    try{
+      if(typeof isPivot4 !== 'function' || !isPivot4()) return '';
+      const _kp = ITEMS.filter(function(x){ return x.key === 'keyPrep'; })[0];
+      if(!_kp || !itemGot(c, _kp)) return '';
+      const _d = (c.itemDates && c.itemDates.keyPrep)
+        ? String(c.itemDates.keyPrep).slice(5).replace('-', '/') : '';
+      return '<span class="ct-keyprep" title="鍵準備ずみ' + (_d ? '（' + _d + '）' : '') + '">' +
+               '<img src="' + ITEM_ICON.keyprep_done + '" alt="">' +
+               '鍵準備' + (_d ? '<b>' + esc(_d) + '</b>' : '') +
+             '</span>';
+    }catch(e){ return ''; }
+  })();
+
   var _touch = ('ontouchstart' in window);
  　  // 契約日がまだ来ていないものは、カードを薄い緑にします（ct-future）
   const _dtc = daysToContract(c);
@@ -834,6 +853,7 @@ function renderCard(c){
       '<span class="ct-head-left">' +
         '<span class="ct-type-label ct-type-' + ((c.type === '法人') ? 'corp' : 'indiv') + '">' + ((c.type === '法人') ? '法人' : '個人') + '</span>' +
         adLabelHtml +
+        keyPrepHtml +
       '</span>' +
       statusBox +
     '</div>' +
