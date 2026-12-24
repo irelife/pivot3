@@ -2071,6 +2071,15 @@
     d.id = id;
     return d;
   }
+  function keepUnknown(d, prev){
+    if(!prev || typeof prev !== 'object' || !d || typeof d !== 'object') return d;
+    for(var k in prev){
+      if(!Object.prototype.hasOwnProperty.call(prev, k) || CMETA[k]) continue;
+      if(!Object.prototype.hasOwnProperty.call(d, k) && prev[k] !== undefined) d[k] = prev[k];
+    }
+    return d;
+  }
+  try{ window.__p4KeepUnknown = keepUnknown; }catch(e){}
   function ctFrom(d){
     var c = {}, f;
     for(f in d){
@@ -2306,6 +2315,12 @@
           if(jobs[j].skip) continue;                       /* もう消えている */
           if(jobs[j].kind === 'del'){ tx.delete(jobs[j].ref); continue; }
           d = jobs[j].doc;
+          /* ★2026/12/11）画面が知らない欄は消しません。
+               GAS が足した欄（tenantMail など）は、この画面の中身にないことがあります。
+               まるごと書き直すと消えてしまうので、クラウドにあって、この画面の中身にない
+               いちばん上の欄は、前の値をそのまま残します（12/11 11:14 アルファプラスビル310号室の送り先メールが消えた）。
+               画面が欄を消すのは、中の細かい欄（stageReached など）だけなので、上の欄を残しても困りません。 */
+          d = keepUnknown(d, jobs[j].prev);
           d.rev = jobs[j].base + 1;
           d.updatedAt2 = new Date().toISOString();
           d.updatedBy2 = me() || '(名前なし)';
