@@ -245,7 +245,9 @@ ok('★★ 鍵準備は鍵交換の直前にある（鍵のことが並ぶ）',
        badge: !!kp,
        text: kp ? kp.textContent.replace(/\s+/g,'') : '',
        hasIcon: !!(kp && kp.querySelector('img')),
+       inMain: !!(kp && kp.closest('.ct-main')),
        inHead: !!(kp && kp.closest('.ct-head-left')),
+       okText: !!(kp && kp.querySelector('.kp-ok')),
        noneWhenUnset: noneHtml.indexOf('ct-keyprep') < 0
      };
    }, CARD);
@@ -260,7 +262,11 @@ ok('★★ 鍵準備は鍵交換の直前にある（鍵のことが並ぶ）',
  ok('★★ 札に日付が出る（12/01）', k4.text.indexOf('12/01') >= 0, k4.text);
  ok('★★ 札に「鍵準備」と書いてある', k4.text.indexOf('鍵準備') >= 0, k4.text);
  ok('★ 鍵の絵も付いている', k4.hasIcon === true, k4);
- ok('★★ 札は、個人／AD と同じ段にある（小さく収める）', k4.inHead === true, k4);
+ /* ★2026/12/24 その2「ちっちゃくて見えない」と言われたので、
+      上の段から、カードの右の空いているところへ移して大きくしました。 */
+ ok('★★ 札は、カードの右（本文の横）にある', k4.inMain === true, k4);
+ ok('★★ 上の段（個人／AD のとなり）には、もう置かない', k4.inHead === false, k4);
+ ok('★★ 「OK」と大きく出る', k4.okText === true && k4.text.indexOf('OK') >= 0, k4.text);
  ok('★★ 鍵準備がまだのカードには、札を出さない', k4.noneWhenUnset === true, k4);
  ok('★★ PIVOT3 のカードには出さない（これまでどおり）', k3.badge === false, k3);
 

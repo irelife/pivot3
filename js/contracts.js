@@ -833,10 +833,14 @@ function renderCard(c){
       if(!_kp || !itemGot(c, _kp)) return '';
       const _d = (c.itemDates && c.itemDates.keyPrep)
         ? String(c.itemDates.keyPrep).slice(5).replace('-', '/') : '';
-      return '<span class="ct-keyprep" title="鍵準備ずみ' + (_d ? '（' + _d + '）' : '') + '">' +
+      /* ★2026/12/24 その2：小さすぎて見えない、と言われました。
+           カードの右の空いているところに、大きく出します。 */
+      return '<div class="ct-keyprep" title="鍵準備ずみ' + (_d ? '（' + _d + '）' : '') + '">' +
                '<img src="' + ITEM_ICON.keyprep_done + '" alt="">' +
-               '鍵準備' + (_d ? '<b>' + esc(_d) + '</b>' : '') +
-             '</span>';
+               '<span class="kp-ttl">鍵準備</span>' +
+               '<span class="kp-ok">OK</span>' +
+               (_d ? '<span class="kp-date">' + esc(_d) + '</span>' : '') +
+             '</div>';
     }catch(e){ return ''; }
   })();
 
@@ -853,7 +857,6 @@ function renderCard(c){
       '<span class="ct-head-left">' +
         '<span class="ct-type-label ct-type-' + ((c.type === '法人') ? 'corp' : 'indiv') + '">' + ((c.type === '法人') ? '法人' : '個人') + '</span>' +
         adLabelHtml +
-        keyPrepHtml +
       '</span>' +
       statusBox +
     '</div>' +
@@ -878,6 +881,7 @@ function renderCard(c){
         '</div>' +
         (c.memo ? '<div class="ct-memo">📝 ' + esc(c.memo).replace(/\n/g,'<br>') + '</div>' : '') +
       '</div>' +
+      keyPrepHtml +
     '</div>' +
     ((moveBtn || revertBtn) ? '<div class="ct-actions">' + revertBtn + moveBtn + '</div>' : '') +
   '</div>';
