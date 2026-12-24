@@ -9,6 +9,7 @@
  *   ⑤ pivot4.css は PIVOT3 の index.html からは読まれていない
  *   ⑥ ★2026/12/01「鍵準備」のカードが、鍵交換の前にある（PIVOT4 だけ）
  *      押すと今日の日付がつき、もう一度押すと消える
+ *   ⑦ ★2026/12/24 トップ画面のカードに「鍵準備」の札が出る（PIVOT4 だけ）
  */
 const fs   = require('fs');
 const os   = require('os');
@@ -216,6 +217,57 @@ ok('★★ 鍵準備は鍵交換の直前にある（鍵のことが並ぶ）',
  ok('★★ 鍵交換のカードは、これまでどおり残っている', c4.keys.indexOf('keyExchange') >= 0, c4.keys);
  ok('★★ PIVOT3 には出さない（これまでどおり）', c3.keys.indexOf('keyPrep') < 0, c3.keys);
  ok('★ PIVOT3 の鍵交換は、そのまま', c3.keys.indexOf('keyExchange') >= 0, c3.keys);
+
+ /* ---- ★2026/12/24 トップ画面の「鍵準備」の札 ---- */
+ console.log('\n❼ ★★ トップ画面のカードに鍵準備の札（PIVOT4 だけ）');
+ /* 岡山からの依頼：「鍵準備したものが、このトップ画面で確認できるように。
+    鍵の準備は怖いので、かなりチェックしている」
+    カードを開かずに分かることが大事なので、カードの作りを直に見ます。 */
+ const CARD = { id:'kp-test', property:'テスト物件', room:'106', contractor:'テスト 太郎',
+                type:'個人', contractDate:'2027-02-01', applyDate:'2026-11-19',
+                keyPrep:'済', itemDates:{ keyPrep:'2026-12-01' },
+                updatedAt:'2026-12-01T00:00:00Z' };
+ async function cardOf(url){
+   const pg = await b.newPage({viewport:{width:430,height:950}});
+   pg.on('dialog', d=>d.dismiss());
+   await pg.goto(url);
+   await pg.waitForTimeout(2200);
+   const r = await pg.evaluate((c)=>{
+     const ov = document.getElementById('pivot-login'); if(ov) ov.remove();
+     let html = '', err = null;
+     try{ html = KB.renderCard(c); }catch(e){ err = String(e); }
+     const d = document.createElement('div'); d.innerHTML = html;
+     const kp = d.querySelector('.ct-keyprep');
+     let noneHtml = '';
+     try{ noneHtml = KB.renderCard(Object.assign({}, c, { keyPrep:'', itemDates:{} })); }catch(e){}
+     return {
+       err: err,
+       badge: !!kp,
+       text: kp ? kp.textContent.replace(/\s+/g,'') : '',
+       hasIcon: !!(kp && kp.querySelector('img')),
+       inHead: !!(kp && kp.closest('.ct-head-left')),
+       noneWhenUnset: noneHtml.indexOf('ct-keyprep') < 0
+     };
+   }, CARD);
+   await pg.close();
+   return r;
+ }
+ const k4 = await cardOf('file://' + DIR + '/pivot4/index.html');
+ const k3 = await cardOf('file://' + DIR + '/index.html');
+
+ ok('★ カードが作れる（PIVOT4）', !k4.err, k4.err);
+ ok('★★ PIVOT4 のカードに「鍵準備」の札が出る', k4.badge === true, k4);
+ ok('★★ 札に日付が出る（12/01）', k4.text.indexOf('12/01') >= 0, k4.text);
+ ok('★★ 札に「鍵準備」と書いてある', k4.text.indexOf('鍵準備') >= 0, k4.text);
+ ok('★ 鍵の絵も付いている', k4.hasIcon === true, k4);
+ ok('★★ 札は、個人／AD と同じ段にある（小さく収める）', k4.inHead === true, k4);
+ ok('★★ 鍵準備がまだのカードには、札を出さない', k4.noneWhenUnset === true, k4);
+ ok('★★ PIVOT3 のカードには出さない（これまでどおり）', k3.badge === false, k3);
+
+ /* 札の見た目は PIVOT4 だけの css/pivot4.css に置きます */
+ const kpCss = fs.readFileSync(path.join(DIR,'css','pivot4.css'),'utf8');
+ ok('★★ 札の見た目は pivot4.css にある', /\.ct-keyprep/.test(kpCss));
+ ok('★ PIVOT3 の index.html は pivot4.css を読んでいない', !/pivot4\.css/.test(p3html));
 
  await b.close();
  try{ fs.unlinkSync(tmp4); fs.unlinkSync(tmp3); }catch(e){}
