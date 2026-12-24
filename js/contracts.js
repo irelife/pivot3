@@ -844,11 +844,16 @@ function renderCard(c){
     }catch(e){ return ''; }
   })();
 
+  /* ★2026/12/24 その3：鍵準備ずみのカードは、右のふちを水色にします。
+       いまの状態の色（赤＝不備あり、緑＝契約日まだ など）は消しません。
+       消すと、不備ありの赤が見えなくなるからです。                 */
+  const keyPrepOn = (keyPrepHtml !== '');
+
   var _touch = ('ontouchstart' in window);
  　  // 契約日がまだ来ていないものは、カードを薄い緑にします（ct-future）
   const _dtc = daysToContract(c);
   const isFuture = (_dtc !== null && _dtc > 0 && !isDone && !c.archived);
-  return '<div class="ct-card status-' + status + (isDone ? ' done' : '') + (c.archived ? ' archived' : '') + (isFuture ? ' ct-future' : '') + '" data-id="' + c.id + '"' + (_touch ? '' : ' draggable="true"') +
+  return '<div class="ct-card status-' + status + (isDone ? ' done' : '') + (c.archived ? ' archived' : '') + (isFuture ? ' ct-future' : '') + (keyPrepOn ? ' ct-kp-on' : '') + '" data-id="' + c.id + '"' + (_touch ? '' : ' draggable="true"') +
 
     ' onclick="KB.onCardClick(event,\'' + c.id + '\')">' +
     '<button class="ct-card-del" title="この契約を削除" onclick="event.stopPropagation();KB.deleteCardContract(event,\'' + c.id + '\')">×</button>' +

@@ -109,3 +109,20 @@
   #kb-view .ct-keyprep{ min-width:84px; padding:7px 8px 6px; }
   #kb-view .ct-keyprep .kp-ok{ font-size:1.5rem; }
 }
+
+/* ★2026/12/24 鍵準備ずみのカードは、右のふちを水色にします（案3）
+   いまの状態の色は、そのまま残します。
+   消してしまうと「不備あり」の赤が見えなくなり、見落とすからです。
+   ふちは、遠くからでも分かるように太めにしています。 */
+#kb-view .ct-card.ct-kp-on{ position:relative; overflow:hidden; }
+#kb-view .ct-card.ct-kp-on::after{
+  content:"";
+  position:absolute;
+  top:0; right:0; bottom:0;
+  width:14px;
+  background:linear-gradient(180deg,#6cb6ea,#3d93d6);
+  pointer-events:none;
+}
+@media (max-width:420px){
+  #kb-view .ct-card.ct-kp-on::after{ width:11px; }
+}

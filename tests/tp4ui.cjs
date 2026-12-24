@@ -248,7 +248,9 @@ ok('★★ 鍵準備は鍵交換の直前にある（鍵のことが並ぶ）',
        inMain: !!(kp && kp.closest('.ct-main')),
        inHead: !!(kp && kp.closest('.ct-head-left')),
        okText: !!(kp && kp.querySelector('.kp-ok')),
-       noneWhenUnset: noneHtml.indexOf('ct-keyprep') < 0
+       noneWhenUnset: noneHtml.indexOf('ct-keyprep') < 0,
+       cardClass: (d.firstElementChild ? d.firstElementChild.className : ''),
+       noBandWhenUnset: noneHtml.indexOf('ct-kp-on') < 0
      };
    }, CARD);
    await pg.close();
@@ -268,11 +270,23 @@ ok('★★ 鍵準備は鍵交換の直前にある（鍵のことが並ぶ）',
  ok('★★ 上の段（個人／AD のとなり）には、もう置かない', k4.inHead === false, k4);
  ok('★★ 「OK」と大きく出る', k4.okText === true && k4.text.indexOf('OK') >= 0, k4.text);
  ok('★★ 鍵準備がまだのカードには、札を出さない', k4.noneWhenUnset === true, k4);
+
+ /* ★2026/12/24 その3：鍵準備ずみのカードは、右のふちを水色にします（案3）。
+      いまの状態の色（赤＝不備あり など）は消しません。
+      消すと、不備ありの赤が見えなくなり、見落とすからです。      */
+ ok('★★ 鍵準備ずみのカードに、水色のふちの印（ct-kp-on）が付く',
+    k4.cardClass.indexOf('ct-kp-on') >= 0, k4.cardClass);
+ ok('★★ まだのカードには、ふちの印を付けない', k4.noBandWhenUnset === true, k4);
+ ok('★★ いまの状態の色は、消していない（不備ありなら赤のまま）',
+    k4.cardClass.indexOf('status-') >= 0, k4.cardClass);
+ ok('★★ PIVOT3 のカードには、ふちの印を付けない',
+    (k3.cardClass || '').indexOf('ct-kp-on') < 0, k3.cardClass);
  ok('★★ PIVOT3 のカードには出さない（これまでどおり）', k3.badge === false, k3);
 
  /* 札の見た目は PIVOT4 だけの css/pivot4.css に置きます */
  const kpCss = fs.readFileSync(path.join(DIR,'css','pivot4.css'),'utf8');
  ok('★★ 札の見た目は pivot4.css にある', /\.ct-keyprep/.test(kpCss));
+ ok('★★ ふちの水色も pivot4.css にある', /\.ct-kp-on::after/.test(kpCss));
  ok('★ PIVOT3 の index.html は pivot4.css を読んでいない', !/pivot4\.css/.test(p3html));
 
  await b.close();
